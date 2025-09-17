@@ -96,11 +96,6 @@ def adjust_axes(ax_0,ax_1):
     ax_0_pos[2] = ax_1_pos[2]
     ax_0.set_position(ax_0_pos)
 
-import os
-import matplotlib.pyplot as plt
-from matplotlib import gridspec
-import pandas as pd
-
 def curve_combo_plot(result_dct, cb_pad=0.125,
                      output_dir=os.path.join('output', 'daily_plots')):
     """
@@ -133,6 +128,33 @@ def curve_combo_plot(result_dct, cb_pad=0.125,
     stability = result_dct.get('stability')
     data_detrend = result_dct.get('data_detrend')
     p0_sin_fit = result_dct.get('p0_sin_fit')
+    all_sin_fit_series = result_dct.get('all_sin_fit_series', [])
+    all_sin_fits       = result_dct.get('all_sin_fits', [])
+
+    # Check all sin fits in all_sin_fit_series and all_sin_fits
+
+    print("=== ALL SIN FIT SERIES ===")
+    if all_sin_fit_series:
+        for i, s in enumerate(all_sin_fit_series):
+            print(f"\nFit series #{i}:")
+            print(f"  Index length: {len(s.index)}")
+            print(f"  Values (first 10): {s.values[:10]}")
+    else:
+        print("No sin fit series found.")
+    
+    print("\n=== ALL SIN FIT METADATA ===")
+    if all_sin_fits:
+        for i, f in enumerate(all_sin_fits):
+            selected = f.get('selected', False)
+            T_hr = f.get('T_hr', float('nan'))
+            r2 = f.get('r2', float('nan'))
+            print(f"\nFit #{i}: selected={selected}, T_hr={T_hr}, r2={r2}")
+            # print all other keys for inspection
+            for k, v in f.items():
+                if k not in ['selected', 'T_hr', 'r2']:
+                    print(f"  {k}: {v}")
+    else:
+        print("No sin fit metadata found.")
 
     print(rarr)
     print(arr)
@@ -144,155 +166,318 @@ def curve_combo_plot(result_dct, cb_pad=0.125,
         data_detrend = edge_0 - poly_fit
         result_dct['data_detrend'] = data_detrend
 
-    letters = list('abcdefghijk')
-    fig = plt.figure(figsize=(19, 55))
-    gs = gridspec.GridSpec(11, 2, width_ratios=[20, 0.5], height_ratios=[1]*11)
+    # letters = list('abc')
+    # fig = plt.figure(figsize=(19, 15))
+    # gs = gridspec.GridSpec(3, 2, width_ratios=[20, 0.5], height_ratios=[1]*3)
+    # axs = []
+    # axcbs = [None] * 3
+
+    # letters = list('abcdefghijk')
+    # fig = plt.figure(figsize=(19, 55))
+    # gs = gridspec.GridSpec(11, 2, width_ratios=[20, 0.5], height_ratios=[1]*11)
+    # axs = []
+    # axcbs = [None] * 11
+
+    #letters = list('abc')
+    fig = plt.figure(figsize=(19, 5*7))
+    gs = gridspec.GridSpec(7, 2, width_ratios=[20, 0.5], height_ratios=[1]*7)
     axs = []
-    axcbs = [None] * 11
+    axcbs = [None] * 7
 
     qs_vals = [float(col) for col in med_lines.columns if col != 'Time']
     med_lines_vals = [med_lines[q].values for q in qs_vals]
 
-    # Panel (a) - Raw rarr heatmap (first duplicate)
+#     ########## Fig 1 ####################
+#     #Panel (a) - Raw rarr heatmap (first duplicate)
+#     ax = fig.add_subplot(gs[0, 0])
+#     axs.append(ax)
+#     ax_cb = fig.add_subplot(gs[0, 1])
+#     axcbs[0] = ax_cb
+#     mpbl = ax.pcolormesh(arr_times, ranges_km, rarr.T, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
+#     plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Raw Data')
+#     fmt_xaxis(ax, xlim)
+#     ax.set_title("(a) Raw Trimmed 2D Histogram of Amateur Radio Data", loc='left')
+#     ax.set_ylabel('Range [km]')
+#     ax.set_ylim(750, 2000)
+#     ax.text(0.5, 1.12, date.strftime('%Y-%m-%d'), transform=ax.transAxes,
+#          ha='center', va='bottom', fontsize=25, fontweight='bold')
+
+#     # Panel (b) — blurred arr with quantile medians
+#     ax = fig.add_subplot(gs[1, 0])
+#     axs.append(ax)
+#     ax_cb = fig.add_subplot(gs[1, 1])
+#     axcbs[1] = ax_cb
+#     mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
+# #    for q, line in zip(qs_vals, med_lines_vals):
+# #        ax.plot(arr_times, line, label=f'Quantile {q}')
+#     plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Gaussian Filtered Data')
+#     fmt_xaxis(ax, xlim)
+#     ax.set_title("(b) Smoothed with 2D Gaussian Filter (σ = 4.2)", loc='left')
+#     ax.set_ylabel('Range [km]')
+#     ax.set_ylim(750, 2000)
+    
+#     # Panel (c) - Raw rarr heatmap (second duplicate)
+#     # ax = fig.add_subplot(gs[2, 0])
+#     # axs.append(ax)
+#     # ax_cb = fig.add_subplot(gs[2, 1])
+#     # axcbs[2] = ax_cb
+#     # mpbl = ax.pcolormesh(arr_times, ranges_km, barr.T, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
+#     # plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8bit Rescale Data')
+#     # fmt_xaxis(ax, xlim)
+#     # ax.set_title("(c) 8-bit Greyscale Rescaled", loc='left')
+#     # ax.set_ylabel('Range [km]')
+#     # ax.set_ylim(250, 2000)
+    
+#     # ax = fig.add_subplot(gs[2, 0])
+#     # axs.append(ax)
+#     # ax_cb = fig.add_subplot(gs[2, 1])
+#     # axcbs[2] = ax_cb
+    
+#     # levels = np.linspace(np.nanmin(barr), np.nanmax(barr), 15)
+#     # mpbl = ax.contour(arr_times, ranges_km, barr.T, levels=levels, cmap='plasma')
+    
+#     # plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8bit Rescale Data')
+#     # fmt_xaxis(ax, xlim)
+#     # ax.set_title("(c) 8-bit Greyscale Contours", loc='left')
+#     # ax.set_ylabel('Range [km]')
+#     # ax.set_ylim(250, 2000)
+
+#     #Panel (c) - Raw rarr heatmap with contours overlay
+#     ax = fig.add_subplot(gs[2, 0])
+#     axs.append(ax)
+#     ax_cb = fig.add_subplot(gs[2, 1])
+#     axcbs[2] = ax_cb
+    
+#     # Draw the heatmap first
+#     mpbl = ax.pcolormesh(arr_times, ranges_km, barr.T, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
+    
+#     # Overlay the contour lines
+#     levels = np.linspace(np.nanmin(barr), np.nanmax(barr), 15)
+#     ax.contour(arr_times, ranges_km, barr.T, levels=levels, colors='k', linewidths=0.5)
+    
+#     # Add colorbar for pcolormesh
+#     plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8-bit Quantized Rescale')
+    
+#     fmt_xaxis(ax, xlim)
+#     ax.set_title("(c) Normalized 8-bit Image with Structural Contours", loc='left')
+#     ax.set_ylabel('Range [km]')
+#     ax.set_ylim(750, 2000)
+
+
+#     # Panel (d) — arr + detected edge + stability + regions
+#     ax = fig.add_subplot(gs[3, 0])
+#     axs.append(ax)
+#     ax_cb = fig.add_subplot(gs[3, 1])
+#     axcbs[3] = ax_cb
+    
+#     # Inverted greyscale: black = low, light = high
+#     mpbl = ax.pcolormesh(arr_times, ranges_km, barr.T, cmap='Greys_r', shading='nearest', rasterized=True, antialiased=False)
+#     plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8-Bit Quantized Rescale')
+    
+#     # Quantile lines in light orange, blue, purple
+#     bright_colors = ["#FFA500", "#1E90FF", "#800080"]  # light orange, dodger blue, purple
+    
+#     for (q, line, color) in zip(qs_vals, med_lines_vals, bright_colors):
+#         ax.plot(arr_times, line, color=color, linewidth=2, label=f'Quantile {q}')
+    
+#     ax.set_title("(d) Quantile-Based Edge Detection (q = 0.4–0.6)", loc='left')
+#     ax.legend(loc='upper center', fontsize='x-small', ncols=4)
+#     fmt_xaxis(ax, xlim)
+#     ax.set_ylabel('Range [km]')
+#     ax.set_ylim(1000, 1500)
+
+    ########### Fig 2 ###################
+    # # Panel — arr + detected edge + stability + regions
+    # ax = fig.add_subplot(gs[0, 0])
+    # axs.append(ax)
+    # ax_cb = fig.add_subplot(gs[0, 1])
+    # axcbs[0] = ax_cb
+    # mpbl = ax.pcolormesh(arr_times, ranges_km, barr.T, cmap='Greys', shading='nearest', rasterized=True, antialiased=False)
+    # plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8-Bit Quantized Rescale')
+    # ### Just contour lines
+    # # levels = np.linspace(np.nanmin(barr), np.nanmax(barr), 15)
+    # # mpbl = ax.contour(arr_times, ranges_km, barr.T, levels=levels, cmap='plasma')
+    
+    # # plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8bit Rescale Data')
+    # ###
+    # bright_colors = ["royalblue", "darkorange", "seagreen"]
+    
+    # for (q, line, color) in zip(qs_vals, med_lines_vals, bright_colors):
+    #     ax.plot(arr_times, line, color=color, linewidth=2, label=f'Quantile {q}')
+    # ax.set_title("Quantile-Based Edge Detection (q = 0.4–0.6)", loc='left')
+    # #ax.set_title("8-Bit Quantized Rescale", loc='left')
+    # ax.legend(loc='upper center', fontsize='x-small', ncols=4)
+    # fmt_xaxis(ax, xlim)
+    # ax.set_ylabel('Range [km]')
+    # ax.set_ylim(600, 1000)
+
+    ###########fig 2#######################
+    #Panel (a) — arr + 1st sin fit
     ax = fig.add_subplot(gs[0, 0])
     axs.append(ax)
     ax_cb = fig.add_subplot(gs[0, 1])
     axcbs[0] = ax_cb
-    mpbl = ax.pcolormesh(arr_times, ranges_km, rarr.T, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
-    ax.legend(loc='upper center', fontsize='x-small', ncols=4)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Raw Data')
-    fmt_xaxis(ax, xlim)
-    ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
-
-    # Panel (c) — blurred arr with quantile medians
-    ax = fig.add_subplot(gs[1, 0])
-    axs.append(ax)
-    ax_cb = fig.add_subplot(gs[1, 1])
-    axcbs[1] = ax_cb
     mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
-#    for q, line in zip(qs_vals, med_lines_vals):
-#        ax.plot(arr_times, line, label=f'Quantile {q}')
-    ax.legend(loc='upper center', fontsize='x-small', ncols=4)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Gaussian Filtered Data')
-    fmt_xaxis(ax, xlim)
-    ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
-    
-    # Panel (b) - Raw rarr heatmap (second duplicate)
-    ax = fig.add_subplot(gs[2, 0])
-    axs.append(ax)
-    ax_cb = fig.add_subplot(gs[2, 1])
-    axcbs[2] = ax_cb
-    mpbl = ax.pcolormesh(arr_times, ranges_km, barr.T, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
-    ax.legend(loc='upper center', fontsize='x-small', ncols=4)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='8bit Rescale Data')
-    fmt_xaxis(ax, xlim)
-    ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
-
-    # Panel (d) — arr + detected edge + stability + regions
-    ax = fig.add_subplot(gs[3, 0])
-    axs.append(ax)
-    ax_cb = fig.add_subplot(gs[3, 1])
-    axcbs[3] = ax_cb
-    mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Blurred Data')
+    ax.plot(arr_times, edge_0, lw=2, label='Detected Edge', color='cyan')
     ax2 = ax.twinx()
-    ax2.plot(stability.index, stability, lw=2, color='0.5')
+    ax2.plot(stability.index, stability, lw=2, color='0.5', label='Coef. of Variance')
     ax2.grid(False)
     ax2.set_ylabel('Edge Coef. of Variation')
     for wl in winlim:
         ax.axvline(wl, color='0.8', ls='--', lw=2)
     for wl in fitWinLim:
         ax.axvline(wl, color='lime', ls='--', lw=2)
-    fmt_xaxis(ax, xlim)
-    ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
-
-    # Panel (e) — arr + 1st sin fit
-    ax = fig.add_subplot(gs[4, 0])
-    axs.append(ax)
-    ax_cb = fig.add_subplot(gs[4, 1])
-    axcbs[4] = ax_cb
-    mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
-    ax.plot(poly_fit.index, poly_fit, label='1st Sin Fit', color='white', lw=3, ls='--')
-    ax.plot(arr_times, edge_0, lw=2, label='Detected Edge', color='cyan')
-    for wl in fitWinLim:
-        ax.axvline(wl, color='lime', ls='--', lw=2)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Blurred Data')
+    ax.set_title("(a) Coefficient of Variance Selection", loc='left')
+    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Normalized Spot Count')
     ax.legend(loc='upper center', fontsize='x-small', ncols=4)
     fmt_xaxis(ax, xlim)
     ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
+    ax.set_ylim(900, 1600)
+    ax.text(0.5, 1.12, date.strftime('%Y-%m-%d'), transform=ax.transAxes,
+        ha='center', va='bottom', fontsize=25, fontweight='bold')
 
-    # Panel (f) — Detrended edge
-    ax = fig.add_subplot(gs[5, 0])
+    ax = fig.add_subplot(gs[1, 0])
+    axs.append(ax)
+    ax_cb = fig.add_subplot(gs[1, 1])
+    axcbs[1] = ax_cb
+    mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
+    ax.plot(poly_fit.index, poly_fit, label='Polynomial Fit', color='white', lw=3, ls='--')
+    ax.plot(arr_times, edge_0, lw=2, label='Detected Edge', color='cyan')
+    for wl in fitWinLim:
+        ax.axvline(wl, color='lime', ls='--', lw=2)
+    ax.set_title("(b) Polynomial Fit", loc='left')
+    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Normalized Spot Count')
+    ax.legend(loc='upper center', fontsize='x-small', ncols=4)
+    fmt_xaxis(ax, xlim)
+    ax.set_ylabel('Range [km]')
+    ax.set_ylim(900, 1600)
+
+    # Panel (c) — Detrended edge
+    ax = fig.add_subplot(gs[2, 0])
     axs.append(ax)
     filtered = edge_0 - poly_fit
     ax.plot(filtered.index, filtered, label='Detrended Edge')
     for wl in fitWinLim:
         ax.axvline(wl, color='lime', ls='--', lw=2)
+    ax.set_title("(c) Edge Detrended using Polynomial Fit", loc='left')
     fmt_xaxis(ax, xlim)
     ax.set_ylabel('Range [km]')
     ax.legend(loc='lower right', fontsize='x-small', ncols=4)
 
-    # Panel (g) — Bandpass-filtered edge
-    ax = fig.add_subplot(gs[6, 0])
+    # Panel (d) — Bandpass-filtered edge
+    ax = fig.add_subplot(gs[3, 0])
     axs.append(ax)
     ax.plot(data_detrend.index, data_detrend, label='Bandpass Filtered')
     for wl in fitWinLim:
         ax.axvline(wl, color='lime', ls='--', lw=2)
     fmt_xaxis(ax, xlim)
+    ax.set_title("(d) 1 - 4.5 HR Bandpass Filtered Edge", loc='left')
     ax.set_ylabel('Range [km]')
     ax.legend(loc='lower right', fontsize='x-small', ncols=4)
 
-    # Panel (h) — 2nd Sinfit
-    ax = fig.add_subplot(gs[7, 0])
+    # # Panel (e) — 2nd Sinfit
+    # ax = fig.add_subplot(gs[4, 0])
+    # axs.append(ax)
+    # ax.plot(data_detrend.index, data_detrend, label='Bandpass Filtered')
+    # ax.plot(sin_fit.index, sin_fit, label='Sin Fit', color='red', lw=3, ls='--')
+    # for wl in fitWinLim:
+    #     ax.axvline(wl, color='lime', ls='--', lw=2)
+    # fmt_xaxis(ax, xlim)
+    # ax.set_title("(e) Sinusodial Fit to Bandpass Filtered Edge", loc='left')
+    # ax.set_ylabel('Range [km]')
+    # ax.legend(loc='lower right', fontsize='x-small', ncols=4)
+
+    # Panel (e) — 2nd Sinfit
+    ax = fig.add_subplot(gs[4, 0])
     axs.append(ax)
-    ax.plot(data_detrend.index, data_detrend, label='Bandpass Filtered (simulated)')
-    ax.plot(sin_fit.index, sin_fit, label='2nd Sin Fit (reuse 1st)', color='red', lw=3, ls='--')
+    ax.plot(data_detrend.index, data_detrend, label='Bandpass Filtered')
+    
+    # Define a palette for non-selected fits
+    import matplotlib.cm as cm
+    num_fits = len(all_sin_fit_series)
+    palette = cm.get_cmap('tab10', num_fits)  # tab10 has 10 distinct colors
+    
+    if all_sin_fit_series:
+        for i, s in enumerate(all_sin_fit_series):
+            color = palette(i)  # pick color from palette
+            if i < len(all_sin_fits) and all_sin_fits[i].get('selected'):
+                # selected fit: red, thick, opaque
+                ax.plot(s.index, s, color='red', lw=3, ls='--', alpha=1.0, label=f"Sin Fit {i+1} (SELECTED)")
+            else:
+                # other fits: colored, thinner, semi-transparent
+                ax.plot(s.index, s, color=color, lw=1.5, ls='--', alpha=0.6, label=f"Sin Fit {i+1}")
+    
     for wl in fitWinLim:
         ax.axvline(wl, color='lime', ls='--', lw=2)
     fmt_xaxis(ax, xlim)
+    ax.set_title("(e) Sinusodial Fit to Bandpass Filtered Edge", loc='left')
     ax.set_ylabel('Range [km]')
-    ax.legend(loc='lower right', fontsize='x-small', ncols=4)
+    ax.legend(loc='lower right', fontsize='small', ncols=4)
 
-    # Panel (i) — textbox with sin fit params
-    ax = fig.add_subplot(gs[8, 0])
+    
+    # Panel (f) — textbox with sin fit params for ALL fits (horizontal layout)
+    ax = fig.add_subplot(gs[5, 0])
     axs.append(ax)
+    
     ax.grid(False)
     ax.set_xticks([])
     ax.set_yticks([])
-    fontdict = {'weight': 'normal', 'family': 'monospace'}
-    txt = ['2nd Sinusoid Fit (simulated)']
-    if p0_sin_fit:
-        for key, val in p0_sin_fit.items():
-            if key == 'r2':
-                txt.append(f'{key}: {val:.2f}')
-            elif key != 'selected':
-                txt.append(f'{key}: {val:.1f}')
-    ax.text(0.01, 0.95, '\n'.join(txt), fontdict=fontdict, va='top')
+    
+    fontdict = {'weight': 'normal', 'family': 'monospace', 'size': 20}
+    
+    # Collect all parameter keys we want to display
+    param_keys = [k for k in all_sin_fits[0].keys() if k not in ['selected', 'T_hr_guess']]
+    
+    # Build header row
+    header = ['Fit #'] + param_keys
+    rows = []
+    
+    for i, fit in enumerate(all_sin_fits):
+        row = [f"{i+1}" + ("*" if fit.get('selected') else "")]
+        for key in param_keys:
+            val = fit[key]
+            if isinstance(val, float):
+                if key == 'r2':
+                    row.append(f"{val:.2f}")
+                else:
+                    row.append(f"{val:.1f}")
+            else:
+                row.append(str(val))
+        rows.append(row)
+    
+    # Convert rows into aligned text
+    col_widths = [max(len(str(cell)) for cell in col) for col in zip(*([header] + rows))]
+    fmt_str = "  ".join("{:<" + str(w) + "}" for w in col_widths)
+    
+    txt_lines = [fmt_str.format(*header)]
+    for row in rows:
+        txt_lines.append(fmt_str.format(*row))
+    
+    ax.set_title("(f) Sin Fit Parameters", loc='left')
+    ax.text(0.01, 0.95, '\n'.join(txt_lines), fontdict=fontdict, va='top')
 
-    # Panel (j) — arr + 2nd sin fit added back
-    ax = fig.add_subplot(gs[9, 0])
+
+
+    # Panel (g) — arr + 2nd sin fit added back
+    ax = fig.add_subplot(gs[6, 0])
     axs.append(ax)
-    ax_cb = fig.add_subplot(gs[9, 1])
-    axcbs[9] = ax_cb
+    ax_cb = fig.add_subplot(gs[6, 1])
+    axcbs[6] = ax_cb
     mpbl = ax.pcolormesh(arr_times, ranges_km, arr, cmap='plasma', shading='nearest', rasterized=True, antialiased=False)
     ax.plot(sin_fit.index, poly_fit + sin_fit, label='Final Sin Fit', color='white', lw=3, ls='--')
     for wl in fitWinLim:
         ax.axvline(wl, color='lime', ls='--', lw=2)
-    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Blurred Data')
+    plt.colorbar(mpbl, cax=ax_cb, orientation='vertical', label='Normalized Spot Count')
     fmt_xaxis(ax, xlim)
+    ax.set_title("(g) Polynomial Detrend + Sin Fit", loc='left')
     ax.set_ylabel('Range [km]')
-    ax.set_ylim(250, 2000)
+    ax.set_ylim(900, 1600)
     ax.legend(loc='upper center', fontsize='x-small', ncols=4)
 
-    # Label all panels
-    for ax_inx, ax in enumerate(axs):
-        lbl = f'({letters[ax_inx]})'
-        ax.set_title(lbl, loc='left')
+    # # Label all panels
+    # for ax_inx, ax in enumerate(axs):
+    #     lbl = f'({letters[ax_inx]})'
+    #     ax.set_title(lbl, loc='left')
 
     # Metadata title on top-most panel
     meta_title = []

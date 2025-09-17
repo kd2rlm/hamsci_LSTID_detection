@@ -699,92 +699,117 @@ def run_edge_detect(
 
     # now do the fit
     try:
-        # Curve Fit 2nd Deg Polynomial #########  
-        coefs, [ss_res, rank, singular_values, rcond] = poly.polyfit(tt_sec, data, 2, full = True)
+        # Curve Fit 2nd Degree Polynomial #########  
+        coefs, [ss_res, rank, singular_values, rcond] = poly.polyfit(tt_sec, data, 2, full=True)
         ss_res_poly_fit = ss_res[0]
         poly_fit = poly.polyval(tt_sec, coefs)
-        poly_fit = pd.Series(poly_fit,index=fit_times)
-
+        poly_fit = pd.Series(poly_fit, index=fit_times)
+    
         p0_poly_fit = {}
         for cinx, coef in enumerate(coefs):
             p0_poly_fit[f'c_{cinx}'] = coef
-
-        ss_tot_poly_fit      = np.sum( (data - np.mean(data))**2 )
+    
+        ss_tot_poly_fit      = np.sum((data - np.mean(data))**2)
         r_sqrd_poly_fit      = 1 - (ss_res_poly_fit / ss_tot_poly_fit)
         p0_poly_fit['r2']    = r_sqrd_poly_fit
-
+    
         # Detrend Data Using 2nd Degree Polynomial
-        data_detrend         = data - poly_fit
-
+        data_detrend = data - poly_fit
+    
         # Apply bandpass filter
-        lowcut  = 1/(lstid_T_hr_lim[1]*3600) # higher period limit 
-        highcut = 1/(lstid_T_hr_lim[0]*3600) # lower period limit
+        lowcut  = 1/(lstid_T_hr_lim[1]*3600)  # higher period limit 
+        highcut = 1/(lstid_T_hr_lim[0]*3600)  # lower period limit
         fs      = 1/60
         order   = 4
         
         filtered_signal  = bandpass_filter(data=data_detrend.values, lowcut=lowcut, highcut=highcut, fs=fs, order=order)
         filtered_detrend = pd.Series(data=filtered_signal, index=data_detrend.index)
-
+    
         if bandpass == True:
             data_detrend = filtered_detrend
-
-        T_hr_guesses = np.arange(1,4.5,0.5)
-        
-        all_sin_fits = []
+    
+        # Generate sinusoid guesses
+        T_hr_guesses = np.arange(1, 4.5, 0.5)
+    
+        # ==== Corrected Sinusoid Fit Loop ====
+        all_sin_fits = []         # param dicts
+        all_sin_fit_series = []   # actual Series
+    
         for T_hr_guess in T_hr_guesses:
-            # Curve Fit Sinusoid ################### 
             guess = {}
-            guess['T_hr']           = T_hr_guess
-            guess['amplitude_km']   = np.ptp(data_detrend)/2.
-            guess['phase_hr']       = 0.
-            guess['offset_km']      = np.mean(data_detrend)
-            guess['slope_kmph']     = 0.
-
+            guess['T_hr']         = T_hr_guess
+            guess['amplitude_km'] = np.ptp(data_detrend) / 2.
+            guess['phase_hr']     = 0.
+            guess['offset_km']    = np.mean(data_detrend)
+            guess['slope_kmph']   = 0.
+    
             try:
-                sinFit,pcov,infodict,mesg,ier = curve_fit(sinusoid, tt_sec, data_detrend, p0=list(guess.values()),full_output=True)
+                sinFit, pcov, infodict, mesg, ier = curve_fit(
+                    sinusoid, tt_sec, data_detrend, p0=list(guess.values()), full_output=True
+                )
             except:
                 continue
-
+    
             p0_sin_fit = {}
-            p0_sin_fit['T_hr']           = sinFit[0]
-            p0_sin_fit['amplitude_km']   = np.abs(sinFit[1])
-            p0_sin_fit['phase_hr']       = sinFit[2]
-            p0_sin_fit['offset_km']      = sinFit[3]
-            p0_sin_fit['slope_kmph']     = sinFit[4]
-
-            sin_fit = sinusoid(tt_sec, **p0_sin_fit)
-            sin_fit = pd.Series(sin_fit,index=fit_times)
-
-            # Calculate r2 for Sinusoid Fit
-            ss_res_sin_fit              = np.sum( (data_detrend - sin_fit)**2)
-            ss_tot_sin_fit              = np.sum( (data_detrend - np.mean(data_detrend))**2 )
-            r_sqrd_sin_fit              = 1 - (ss_res_sin_fit / ss_tot_sin_fit)
-            p0_sin_fit['r2']            = r_sqrd_sin_fit
-            p0_sin_fit['T_hr_guess']    = T_hr_guess
-
+            p0_sin_fit['T_hr']         = sinFit[0]
+            p0_sin_fit['amplitude_km'] = np.abs(sinFit[1])
+            p0_sin_fit['phase_hr']     = sinFit[2]
+            p0_sin_fit['offset_km']    = sinFit[3]
+            p0_sin_fit['slope_kmph']   = sinFit[4]
+    
+            # Create Series aligned to fit_times
+            sin_fit_series = sinusoid(tt_sec, **p0_sin_fit)
+            sin_fit_series = pd.Series(sin_fit_series, index=fit_times)
+    
+            # Ensure Series is numeric and 1D
+            if isinstance(sin_fit_series, pd.DataFrame):
+                sin_fit_series = sin_fit_series.squeeze()
+            sin_fit_series = pd.to_numeric(sin_fit_series, errors='coerce')
+    
+            # Calculate r² for Sinusoid Fit
+            ss_res_sin_fit = np.sum((data_detrend - sin_fit_series) ** 2)
+            ss_tot_sin_fit = np.sum((data_detrend - np.mean(data_detrend)) ** 2)
+            r_sqrd_sin_fit = 1 - (ss_res_sin_fit / ss_tot_sin_fit)
+    
+            p0_sin_fit['r2']         = r_sqrd_sin_fit
+            p0_sin_fit['T_hr_guess'] = T_hr_guess
+    
             all_sin_fits.append(p0_sin_fit)
+            all_sin_fit_series.append(sin_fit_series)
+    
+        # Ensure length match and no empty Series
+        for i, s in enumerate(all_sin_fit_series):
+            if s.size != len(fit_times):
+                all_sin_fit_series[i] = pd.Series(np.nan, index=fit_times)
+    
     except:
         all_sin_fits = []
-
+        all_sin_fit_series = []
+    
+    # ==== Pick Best Fit (without changing order) ====
     if len(all_sin_fits) > 0:
-        all_sin_fits = sorted(all_sin_fits, key=itemgetter('r2'), reverse=True)
-
-        # Pick the best fit sinusoid.
-        p0_sin_fit                  = all_sin_fits[0]
-        p0                          = p0_sin_fit.copy()
-        all_sin_fits[0]['selected'] = True
-        del p0['r2']
-        del p0['T_hr_guess']
-        sin_fit     = sinusoid(tt_sec, **p0)
-        sin_fit     = pd.Series(sin_fit,index=fit_times)
+        # Find index of the fit with the highest r2
+        best_idx = max(range(len(all_sin_fits)), key=lambda i: all_sin_fits[i]['r2'])
+    
+        # Only for bookkeeping; this does NOT go into sinusoid()
+        for i in range(len(all_sin_fits)):
+            all_sin_fits[i]['selected'] = (i == best_idx)
+    
+        # Prepare parameters for sinusoid (exclude 'r2', 'T_hr_guess', 'selected')
+        p0_sin_fit = all_sin_fits[best_idx].copy()
+        p0 = {k: v for k, v in p0_sin_fit.items() if k not in ['r2', 'T_hr_guess', 'selected']}
+    
+        # Compute the sinusoid
+        sin_fit = sinusoid(tt_sec, **p0)
+        sin_fit = pd.Series(sin_fit, index=fit_times)
     else:
-        sin_fit     = pd.Series(np.zeros(len(fit_times))*np.nan,index=fit_times)
+        sin_fit     = pd.Series(np.zeros(len(fit_times)) * np.nan, index=fit_times)
         p0_sin_fit  = {}
-
         poly_fit    = sin_fit.copy()
         p0_poly_fit = {}
-
         data_detrend = sin_fit.copy()
+
+
 
     # Package Raw Array into XArray
     rawDct               = {}
@@ -826,6 +851,9 @@ def run_edge_detect(
     result['stability']         = stability
     result['data_detrend']      = data_detrend
     result['all_sin_fits']      = all_sin_fits
+    result['tt_sec']            = tt_sec
+    result['fit_times']         = fit_times
+    result['all_sin_fit_series'] = all_sin_fit_series
 
     result['metaData']          = meta  = {}
     meta['date']           = date
